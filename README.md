@@ -4,7 +4,7 @@ IssuePilot is a planned human-in-the-loop application for GitHub issue triage. I
 
 ## Status
 
-Milestone 1 is complete. The Streamlit app displays the project title and development status.
+Milestone 2 is complete. The dataset command imports and labels public GitHub issues. The Streamlit app displays the project title and development status.
 
 IssuePilot is an independent portfolio project inspired by publicly documented customer-communication and rapid product-building themes from BUILDARENA 2026. This repository does not claim participation in or affiliation with BUILDARENA, Lovable, Sinch, Nordea, or another partner organisation.
 
@@ -38,6 +38,17 @@ uv venv --seed --python 3.11 .venv
 uv pip install --link-mode copy -e '.[dev]'
 ```
 
+## Fetch a labelled dataset
+
+Run the command from the repository root with one or more public repository slugs. Replace the example slugs with your sources. `--max-pages` limits requests to that many issue pages per repository and defaults to five. The script reads `GITHUB_TOKEN` from the process environment when set.
+
+```powershell
+python scripts/fetch_training_data.py --help
+python scripts/fetch_training_data.py owner/repository another-owner/another-repository --max-pages 2
+```
+
+The command writes `data/generated/training_issues.json`, which Git ignores. The metadata records the source repositories, UTC retrieval time, page limit, issue count before label filtering, and retained count. Each row has a repository slug, issue number, title, body, and category. GitHub returns pull requests alongside issues, so the importer skips those entries before counting issues. [GitHub REST API for repository issues](https://docs.github.com/en/rest/issues/issues#list-repository-issues)
+
 ## Verify and run
 
 ```powershell
@@ -47,3 +58,9 @@ python -m streamlit run app.py
 ```
 
 Open `http://localhost:8501` to view the app.
+
+Milestone 2 verification on Python 3.11.16 produced 50 passing focused tests, 54 passing tests overall, and a clean Ruff check. The CLI help command ran successfully. The tests mock GitHub responses and write fixture data to temporary directories.
+
+```powershell
+python -m pytest tests/test_labels.py tests/test_github_client.py tests/test_fetch_training_data.py -v
+```
