@@ -40,6 +40,7 @@ def test_cli_writes_filtered_dataset_and_source_metadata(
     monkeypatch: pytest.MonkeyPatch,
     github_get: Mock,
     github_response: Callable[..., requests.Response],
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GITHUB_TOKEN", "test-secret")
@@ -62,7 +63,9 @@ def test_cli_writes_filtered_dataset_and_source_metadata(
         ),
     ]
 
-    assert run_script(monkeypatch, first, second, first.upper(), "--max-pages", "1") == 0
+    assert (
+        run_script(monkeypatch, first, second, first.upper(), "--max-pages", "1") == 0
+    )
 
     text = OUTPUT.read_text(encoding="utf-8")
     dataset = json.loads(text)
@@ -87,6 +90,34 @@ def test_cli_writes_filtered_dataset_and_source_metadata(
     assert metadata["max_pages"] == 1
     assert metadata["raw_issue_count"] == 4
     assert metadata["retained_issue_count"] == 2
+    assert metadata["excluded_missing_label_count"] == 1
+    assert metadata["excluded_conflicting_label_count"] == 1
+    assert metadata["class_counts"] == {
+        "bug": 1,
+        "documentation": 0,
+        "feature": 1,
+        "question": 0,
+    }
+    assert metadata["source_counts"] == {
+        first: {
+            "raw_issue_count": 2,
+            "retained_issue_count": 1,
+            "excluded_missing_label_count": 0,
+            "excluded_conflicting_label_count": 1,
+        },
+        second: {
+            "raw_issue_count": 2,
+            "retained_issue_count": 1,
+            "excluded_missing_label_count": 1,
+            "excluded_conflicting_label_count": 0,
+        },
+    }
+    stdout = capsys.readouterr().out
+    assert "Raw issues fetched: 4" in stdout
+    assert "Issues retained after label mapping: 2" in stdout
+    assert "Missing target label: 1" in stdout
+    assert "Conflicting target labels: 1" in stdout
+    assert "documentation: 0" in stdout
     assert datetime.fromisoformat(metadata["retrieved_at"]).utcoffset() == timedelta(0)
     for private_value in (
         "mock-reporter",
@@ -138,3 +169,35 @@ def test_cli_preserves_existing_dataset_if_a_repository_fails(
     assert "not found" in error
     assert "untrusted response text" not in error
     assert OUTPUT.read_text(encoding="utf-8") == "previous dataset"
+
+
+def test_cli_supplements_one_label_without_counting_an_issue_twice(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    github_get: Mock,
+    github_response: Callable[..., requests.Response],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    repo = "test-org/first"
+    existing = api_issue(repo, 1, ["Question"])
+    github_get.side_effect = [
+        github_response(PUBLIC),
+        github_response([existing]),
+        github_response(PUBLIC),
+        github_response([existing, api_issue(repo, 2, ["Question"])]),
+    ]
+
+    assert run_script(monkeypatch, repo, "--label-sample", repo, "Question", "1") == 0
+
+    dataset = json.loads(OUTPUT.read_text(encoding="utf-8"))
+    assert [issue["number"] for issue in dataset["issues"]] == [1, 2]
+    assert dataset["metadata"]["raw_issue_count"] == 2
+    assert dataset["metadata"]["label_samples"] == [
+        {"repository": repo, "label": "Question", "max_pages": 1}
+    ]
+    assert github_get.call_args.kwargs["params"] == {
+        "state": "all",
+        "per_page": 100,
+        "page": 1,
+        "labels": "Question",
+    }

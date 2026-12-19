@@ -64,6 +64,7 @@ def fetch_issues(
     max_pages: int = 5,
     *,
     session: requests.Session | None = None,
+    label: str | None = None,
 ) -> list[GitHubIssue]:
     """Read up to max_pages of issues from a public repository."""
     repository = validate_repository(repository)
@@ -73,9 +74,9 @@ def fetch_issues(
         raise ValueError("The page limit must be a positive integer.")
 
     if session is not None:
-        return _fetch_pages(session, repository, token, state, max_pages)
+        return _fetch_pages(session, repository, token, state, max_pages, label)
     with requests.Session() as owned_session:
-        return _fetch_pages(owned_session, repository, token, state, max_pages)
+        return _fetch_pages(owned_session, repository, token, state, max_pages, label)
 
 
 def _fetch_pages(
@@ -84,6 +85,7 @@ def _fetch_pages(
     token: str | None,
     state: str,
     max_pages: int,
+    label: str | None,
 ) -> list[GitHubIssue]:
     headers = {
         "Accept": "application/vnd.github+json",
@@ -100,12 +102,15 @@ def _fetch_pages(
         raise NonPublicRepositoryError("Choose a public repository on GitHub.")
 
     issues: dict[int, GitHubIssue] = {}
+    params: dict[str, str | int] = {"state": state, "per_page": 100}
+    if label is not None:
+        params["labels"] = label
     for page in range(1, max_pages + 1):
         payload, has_next_page = _read_json(
             session,
             f"{repo_url}/issues",
             headers,
-            params={"state": state, "per_page": 100, "page": page},
+            params={**params, "page": page},
         )
         if not isinstance(payload, list):
             raise MalformedGitHubResponseError("GitHub returned invalid issue data.")
