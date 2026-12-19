@@ -24,8 +24,41 @@ The importer trims and case-folds labels and matches whole names. Multiple alias
 | `question` | `question`, `help` | 98 | 78 | 20 |
 | **Total** | | **334** | **267** | **67** |
 
+## Post-Milestone-3 robustness audit
+
+| Source repository | Bug | Documentation | Feature | Question |
+| --- | ---: | ---: | ---: | ---: |
+| `microsoft/vscode` | 27 | 0 | 0 | 0 |
+| `streamlit/streamlit` | 0 | 0 | 0 | 0 |
+| `pandas-dev/pandas` | 60 | 21 | 81 | 0 |
+| `scikit-learn/scikit-learn` | 43 | 4 | 0 | 98 |
+| **Total** | **130** | **25** | **81** | **98** |
+
+The audit reconstructed the original 267/67 stratified split in the saved dataset order and reproduced its confusion matrix with the saved model. The original held-out result remains **0.925373 accuracy and 0.923611 macro-F1**. SHA-256 hashes of the existing prepared text found **zero exact-duplicate groups, zero duplicate rows, and zero held-out rows with an exact copy in training**. All rows were kept.
+
+The repository-only confounding diagnostic used the most frequent training category for each repository slug. On the same 67 test rows it scored **0.626866 accuracy and 0.464247 macro-F1**. The slug alone carries category information in this sample.
+
+| Repository held out | Train | Test | Test classes | Missing training classes | Accuracy | Macro-F1 |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| `microsoft/vscode` | 307 | 27 | Bug | None | 0.037037 | 0.017857 |
+| `streamlit/streamlit` | 334 | 0 | None | None | — | — |
+| `pandas-dev/pandas` | 172 | 162 | Bug, documentation, feature | Feature | 0.179012 | 0.161341 |
+| `scikit-learn/scikit-learn` | 189 | 145 | Bug, documentation, question | Question | 0.158621 | 0.135294 |
+| **Pooled evaluable folds** | | **334** | All four | | **0.158683** | **0.140014** |
+
+Streamlit had no retained test rows. The pooled class support was 130 bug, 25 documentation, 81 feature, and 98 question. Macro-F1 averages all four target classes in every row of the table, assigning zero F1 to undefined classes. The repository-held-out scores measure transfer within this sample under uneven class coverage. The random split measures performance with repositories shared across training and test.
+
+| Target category | “bug report” | “feature request” | “documentation” | “usage question” | Any marker |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bug | 0 | 0 | 6 | 0 | 6 |
+| Documentation | 1 | 0 | 25 | 0 | 25 |
+| Feature | 0 | 2 | 5 | 0 | 7 |
+| Question | 0 | 2 | 5 | 13 | 20 |
+
+Marker counts are case-insensitive, whole-phrase matches in the title or body, counted once per row per phrase. Ordinary prose can match these phrases. All 25 documentation rows contain the word “documentation”. The audit kept every row.
+
 ## Limitations
 
-- The bounded GitHub sample reflects repository-specific labelling practices. Streamlit contributed zero retained rows. All feature rows came from pandas and all question rows came from scikit-learn. The held-out split shares repositories with the training split, so it leaves performance on unseen repositories unmeasured.
+- The bounded GitHub sample reflects repository-specific labelling practices. Streamlit contributed zero retained rows. All feature rows came from pandas and all question rows came from scikit-learn. The repository holdouts cover three sources and do not establish expected performance on other repositories.
 - Labels are weak supervision for issue intent. Public issues and labels can change between fetches, and the documentation class has only five held-out examples.
 - Author fields and comments are excluded. Public issue text may contain self-disclosed identifiers and is **not guaranteed to be anonymised**. The importer redacts recognised patterns in the text, and repository slugs retain the owner for traceability. The raw dataset and model vocabulary stay in ignored local files.
