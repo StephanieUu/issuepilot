@@ -4,7 +4,7 @@ IssuePilot is a planned human-in-the-loop application for GitHub issue triage. I
 
 ## Status
 
-Milestone 4 adds duplicate candidates and deterministic reply drafts to the tested Python interfaces. The Streamlit app displays the project title and development status.
+Milestone 5 adds local SQLite persistence for human reviews. The Streamlit app displays the project title and development status.
 
 IssuePilot is an independent portfolio project inspired by publicly documented customer-communication and rapid product-building themes from BUILDARENA 2026. This repository does not claim participation in or affiliation with BUILDARENA, Lovable, Sinch, Nordea, or another partner organisation.
 
@@ -82,10 +82,18 @@ Retrieval encodes the supplied corpus in memory on each call. Blank issue text a
 
 A local smoke test loaded the real MiniLM model and produced three 384-dimensional embeddings from an in-memory corpus. Both cosine scores were finite and within the expected range. At the default threshold, the ranker returned the related issue as one candidate. Downloads were stored in the ignored `.cache/issuepilot-hf/` directory.
 
+## Human review history
+
+The storage API uses Python's `sqlite3` module. The `reviews` table stores `id`, `repository`, `issue_number`, `predicted_category`, `confidence`, `decision`, `final_reply`, `note`, and `created_at`. Writes create missing parent directories and initialise the schema idempotently. Each successful save commits an append-only entry and returns its integer ID. Repeated reviews of the same issue stay separate, and reads return them in ID order.
+
+`approve` and `edit` require non-blank reply text. `reject` can keep the reply empty. Blank notes become `NULL`, and timezone-aware timestamps are converted to UTC and stored as ISO-8601 text. The acceptance rate counts approvals and edits and is `0.0` for an empty history.
+
+A temporary-database smoke test saved and listed `approve`, `edit`, and `reject` in order with IDs `1`, `2`, and `3`. It returned `total=3`, one of each decision, `accepted_count=2`, and `acceptance_rate=0.6666666666666666`. The database was deleted afterwards. Reviews and notes are stored as local plaintext, the API reads the full history, and direct access to the SQLite file can bypass the API's append-only behavior.
+
 ## Verify and run
 
 ```powershell
-python -m pytest tests/test_duplicates.py tests/test_replies.py -v
+python -m pytest tests/test_storage.py -v
 python -m pytest
 python -m ruff check .
 python -m streamlit run app.py
@@ -93,4 +101,4 @@ python -m streamlit run app.py
 
 Open `http://localhost:8501` to view the app.
 
-Milestone 4 verification on Python 3.11.16 produced 31 passing focused tests, 109 passing tests overall, and a clean Ruff check. Duplicate-ranking tests use fake embeddings and exercise the lazy adapter with a mocked model constructor.
+Milestone 5 verification on Python 3.11.16 produced 31 passing storage tests, 140 passing tests overall, and a clean Ruff check. Storage tests use temporary databases.

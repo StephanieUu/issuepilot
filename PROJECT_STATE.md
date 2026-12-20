@@ -2,16 +2,15 @@
 
 ## Completed milestone
 
-Milestone 4 — Duplicate candidates and deterministic reply drafts
+Milestone 5 — Human review persistence
 
 ## Status
 
-The duplicate-ranking interface returns possible candidates requiring human confirmation. The reply interface produces marked, deterministic drafts for all four target categories.
+The storage interface records human decisions in a local SQLite history. Each successful save creates a new entry, including when the same issue has already been reviewed.
 
 ## Files changed
 
-- Created `src/issuepilot/duplicates.py`, `src/issuepilot/replies.py`, `tests/test_duplicates.py`, and `tests/test_replies.py`.
-- Updated `pyproject.toml` to declare NumPy directly. The existing required dependency on `sentence-transformers` supplies MiniLM support.
+- Created `src/issuepilot/storage.py` and `tests/test_storage.py`.
 - Updated `README.md` and `PROJECT_STATE.md`.
 
 ## Confirmed decisions
@@ -125,6 +124,14 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Commands verified
 
+### Milestone 5
+
+- The SQLite `reviews` table stores `id`, `repository`, `issue_number`, `predicted_category`, `confidence`, `decision`, `final_reply`, nullable `note`, and `created_at` as ISO-8601 UTC text. The storage API creates missing parent directories and schema on writes, appends each review with bound SQL parameters, and lists reviews by ascending inserted ID. Failed writes roll back, and connections close after success or failure.
+- `approve` and `edit` require non-blank final replies. `reject` allows empty replies. Blank notes become `NULL`. Reads reconstruct timezone-aware UTC timestamps. The metrics count approvals and edits as accepted, with a rate of `0.0` for an empty history.
+- The initial storage tests and `python -m pytest tests/test_storage.py -k review_metrics -q --tb=short` failed before their respective interfaces existed. `python -m pytest tests/test_storage.py -v` reported `31 passed` after implementation, including validation, insertion ordering, and rollback after a SQLite trigger failed after insertion.
+- `python -m pytest` reported `140 passed`. `python -m ruff check .` reported `All checks passed!`.
+- An inline `python -` smoke test used a temporary nested SQLite database. It saved and listed IDs `[1, 2, 3]` as `approve`, `edit`, and `reject`, then calculated `total=3`, `approve_count=1`, `edit_count=1`, `reject_count=1`, `accepted_count=2`, and `acceptance_rate=0.6666666666666666`. The smoke test confirmed that the temporary database was deleted.
+
 ### Milestone 4
 
 - `find_duplicates()` uses the existing title/body preparation, excludes the selected issue by case-insensitive repository slug and issue number, and sorts by descending cosine similarity with repository and issue number as tie-breakers. The defaults are three candidates and an inclusive threshold of `0.55`. Matches require human confirmation.
@@ -190,6 +197,7 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Open risks
 
+- The database is local plaintext and the storage API reads the full review history into memory. Append-only behavior applies to writes through this API. A user with direct access to the file can alter it.
 - The configurable MiniLM threshold of `0.55` is a starting point. The project has no labelled duplicate-pair evaluation for tuning it. Ranking encodes the supplied corpus in memory on each call and excludes blank text and zero vectors.
 - Public issues and their labels can change between runs. The metadata records when each dataset was fetched.
 - Free-text redaction covers identifiable author logins, GitHub mentions and profile links, email patterns, common GitHub token formats, and the configured token. Unmarked identifiers in public text can escape pattern-based redaction. Source repository slugs include the owner for traceability.
@@ -198,4 +206,4 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Next milestone
 
-Milestone 5 — Human review and persistence.
+Milestone 6 — Streamlit integration and release evidence.
