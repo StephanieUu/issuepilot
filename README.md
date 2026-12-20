@@ -4,7 +4,7 @@ IssuePilot is a planned human-in-the-loop application for GitHub issue triage. I
 
 ## Status
 
-Milestone 3 is complete. The CLI imports public GitHub issues, trains a category classifier, and evaluates it on a held-out split. The Streamlit app displays the project title and development status.
+Milestone 4 adds duplicate candidates and deterministic reply drafts to the tested Python interfaces. The Streamlit app displays the project title and development status.
 
 IssuePilot is an independent portfolio project inspired by publicly documented customer-communication and rapid product-building themes from BUILDARENA 2026. This repository does not claim participation in or affiliation with BUILDARENA, Lovable, Sinch, Nordea, or another partner organisation.
 
@@ -72,10 +72,20 @@ The evaluated dataset contained 130 bug, 25 documentation, 81 feature, and 98 qu
 
 The CLI saves the fitted pipeline to `models/category_pipeline.joblib`, the evaluation and confusion matrix to `reports/category_evaluation.json`, and per-class precision, recall, and F1 to `reports/category_per_class.csv`. Git ignores these outputs. The split shares repositories across train and test. All feature rows came from pandas, all question rows came from scikit-learn, and the test split had five documentation rows. See the [data card](docs/DATA_CARD.md) for collection details and privacy limitations.
 
+## Duplicate candidates and reply drafts
+
+`find_duplicates()` uses the same title-and-body preparation as category prediction. `MiniLMEmbedder` loads `sentence-transformers/all-MiniLM-L6-v2` on first use and caches it for the process. The default returns up to three candidates with cosine similarity of at least `0.55`. It excludes the selected issue by repository and issue number, sorts higher scores first, and breaks ties by repository and issue number. The threshold is configurable, and all results are possible duplicate candidates requiring human confirmation.
+
+`draft_reply()` produces a visibly marked draft for `bug`, `documentation`, `feature`, or `question` using fixed local wording. It asks for reproduction steps and environment details, the affected page or section, the use case and expected outcome, or missing question context, respectively. Unknown categories raise a `ValueError`.
+
+Retrieval encodes the supplied corpus in memory on each call. Blank issue text and zero vectors provide no similarity evidence. The first MiniLM load needs the model files, and the default threshold has yet to be calibrated on labelled duplicate pairs.
+
+A local smoke test loaded the real MiniLM model and produced three 384-dimensional embeddings from an in-memory corpus. Both cosine scores were finite and within the expected range. At the default threshold, the ranker returned the related issue as one candidate. Downloads were stored in the ignored `.cache/issuepilot-hf/` directory.
+
 ## Verify and run
 
 ```powershell
-python -m pytest tests/test_classifier.py -v
+python -m pytest tests/test_duplicates.py tests/test_replies.py -v
 python -m pytest
 python -m ruff check .
 python -m streamlit run app.py
@@ -83,4 +93,4 @@ python -m streamlit run app.py
 
 Open `http://localhost:8501` to view the app.
 
-Milestone 3 verification on Python 3.11.16 produced 10 passing classifier tests, 65 passing tests overall, and a clean Ruff check. Tests mock GitHub responses and write fixture artifacts to temporary directories.
+Milestone 4 verification on Python 3.11.16 produced 31 passing focused tests, 109 passing tests overall, and a clean Ruff check. Duplicate-ranking tests use fake embeddings and exercise the lazy adapter with a mocked model constructor.

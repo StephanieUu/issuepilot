@@ -2,16 +2,16 @@
 
 ## Completed milestone
 
-Milestone 3B — Repository-balanced dataset and re-evaluation
+Milestone 4 — Duplicate candidates and deterministic reply drafts
 
 ## Status
 
-The v2 collection and evaluation use the four original sources and pass the source distribution requirements. V1 artifacts and metrics are preserved. The category classifier still uses the specified TF-IDF and Logistic Regression pipeline.
+The duplicate-ranking interface returns possible candidates requiring human confirmation. The reply interface produces marked, deterministic drafts for all four target categories.
 
 ## Files changed
 
-- Created `src/issuepilot/classifier.py`, `scripts/train_model.py`, `tests/test_classifier.py`, and `docs/DATA_CARD.md`.
-- Updated `scripts/fetch_training_data.py`, `src/issuepilot/github_client.py`, `src/issuepilot/labels.py`, and `tests/test_fetch_training_data.py` for collection diagnostics and supplemental label queries.
+- Created `src/issuepilot/duplicates.py`, `src/issuepilot/replies.py`, `tests/test_duplicates.py`, and `tests/test_replies.py`.
+- Updated `pyproject.toml` to declare NumPy directly. The existing required dependency on `sentence-transformers` supplies MiniLM support.
 - Updated `README.md` and `PROJECT_STATE.md`.
 
 ## Confirmed decisions
@@ -125,6 +125,16 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Commands verified
 
+### Milestone 4
+
+- `find_duplicates()` uses the existing title/body preparation, excludes the selected issue by case-insensitive repository slug and issue number, and sorts by descending cosine similarity with repository and issue number as tie-breakers. The defaults are three candidates and an inclusive threshold of `0.55`. Matches require human confirmation.
+- `draft_reply()` selects a fixed template and prefixes `Draft reply for issue #<number>`. Bug drafts ask for reproduction steps and environment details. Documentation drafts ask for the affected page or section. Feature drafts ask for the use case and expected outcome. Question drafts acknowledge the question and ask for missing context. Unsupported categories raise a `ValueError`.
+- `python -m pytest tests/test_duplicates.py -q --tb=short` and `python -m pytest tests/test_replies.py -q --tb=short` produced the expected initial failures before the modules existed.
+- `python -m pytest tests/test_duplicates.py tests/test_replies.py -v` reported `31 passed`. Unit tests use fake embeddings and a mocked MiniLM constructor.
+- `python -m pytest` reported `109 passed`. `python -m ruff check .` reported `All checks passed!`.
+- `uv pip check` confirmed the installed packages were compatible.
+- An inline `python -` smoke test used the real `sentence-transformers/all-MiniLM-L6-v2` encoder with `HF_HOME` set to `.cache/issuepilot-hf`. Three in-memory issues produced a `(3, 384)` embedding matrix. The two comparison scores were finite and within `[-1, 1]`, with `0.957179` for the related issue and `0.022595` for the unrelated issue. The default call returned one possible candidate. Hugging Face reported unauthenticated access and a Windows symlink cache fallback, and the run exited successfully.
+
 ### Milestone 3B
 
 - `python -m scripts.inventory_github_labels microsoft/vscode streamlit/streamlit pandas-dev/pandas scikit-learn/scikit-learn` retrieved the four inventories before collection.
@@ -180,6 +190,7 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Open risks
 
+- The configurable MiniLM threshold of `0.55` is a starting point. The project has no labelled duplicate-pair evaluation for tuning it. Ranking encodes the supplied corpus in memory on each call and excludes blank text and zero vectors.
 - Public issues and their labels can change between runs. The metadata records when each dataset was fetched.
 - Free-text redaction covers identifiable author logins, GitHub mentions and profile links, email patterns, common GitHub token formats, and the configured token. Unmarked identifiers in public text can escape pattern-based redaction. Source repository slugs include the owner for traceability.
 - GitHub rate limits can interrupt retrieval, and the sample reflects repository-specific labelling practices. Streamlit contributed zero retained rows.
@@ -187,4 +198,4 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Next milestone
 
-Milestone 4 — Duplicate retrieval and reply drafts.
+Milestone 5 — Human review and persistence.
