@@ -6,7 +6,7 @@ Milestone 6B — Local portfolio MVP and release evidence complete
 
 ## Status
 
-The local MVP connects read-only GitHub imports, individual review, and analytics. It retains the imported corpus and current prediction in session state, caches model resources, and appends reviews to local plaintext SQLite after an explicit save. The final demonstration used public issue data. There has been no production deployment or recorded real-user use. The GitHub repository remains private pending owner approval.
+The local MVP connects read-only GitHub imports, individual review, and analytics. It retains the imported corpus and current prediction in session state, caches model resources, and appends reviews to local plaintext SQLite after an explicit save. The final demonstration used public issue data. There has been no production deployment or recorded real-user use. The owner approved the public portfolio release.
 
 ## Files changed
 
@@ -130,7 +130,7 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 - Ran the README's uv setup, test and lint, v2 inventory, build, and evaluation commands in an isolated checkout. The 153 tests also passed with external socket connections blocked. The live refresh retained 609 rows across the same four repositories with the same class counts. It fetched a different set of issue records, so its evaluation differed. The measured v2 snapshot, pipeline, and metrics shown here and in the README use the original local artifacts.
 - Ran the README's headless Streamlit command. `GET /_stcore/health` returned HTTP `200` with body `ok`. The real browser flow imported 38 issues from one page of `pallets/click`, displayed the feature prediction and one candidate for `#3937`, saved one edited reply, and displayed the updated analytics with both v2 metric sections. Verified no horizontal page overflow at 1366×768 across all three tabs.
 - Opened and visually inspected the three final **1366×1120** PNGs under `docs/evidence/`. The isolated demonstration database was verified and deleted. [Demonstration checklist](docs/evidence/DEMO_CHECKLIST.md)
-- The tracked-content and reachable-history scan found no likely credentials, non-fixture email addresses in files, machine paths, local account names, or tracked private/generated artifacts. The affiliation text describes the project as independent. Commit author and committer metadata contains a non-noreply address absent from the public profile in `7b2dd22`, `683735f`, `2757355`, `2c3c869`, `5d313e6`, `7c6d080`, `25095c0`, and `1b67e20`. This is a privacy finding for public release. The new commit stays local under the release gate, and `gh run list --limit 3` returned no runs.
+- The tracked-content and reachable-history scan found no likely credentials, non-fixture email addresses in files, machine paths, local account names, or tracked private/generated artifacts. The affiliation text describes the project as independent. The historical Git author and committer emails were subsequently rewritten to the GitHub noreply address. An independent download verified nine rewritten commits on remote `main`, including all three screenshots and the demo checklist. [Private CI run](https://github.com/StephanieUu/issuepilot/actions/runs/50661896963) passed 153 tests and Ruff on Python 3.11.
 
 ### Milestone 6A
 
@@ -223,4 +223,4 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Release status
 
-The local MVP is complete. Publishing remains on hold pending the owner's decision on the historical Git contact metadata.
+The local MVP is complete, and the owner approved the MIT-licensed public release. GitHub still serves pre-rewrite commit objects by SHA to authenticated repository users. Those objects contain the previous contact metadata and are outside the rewritten `main` history. Visibility remains private under the release safety gate.
