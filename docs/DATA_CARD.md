@@ -1,5 +1,7 @@
 # IssuePilot category dataset
 
+## v1 snapshot
+
 The evaluated snapshot was retrieved on **2026-12-19 at 21:37:59 UTC**. The first collection requested up to five issue pages per repository. It retained 156 of 436 distinct issues. Feature had one row and question had zero, below the 20-row minimum. The final collection used the same repositories and added up to two pages labelled `Enhancement` from pandas and one page labelled `Question` from scikit-learn. Both labels already mapped to target categories. Pull requests were excluded, and overlapping issues were counted once by repository and issue number.
 
 | Source repository | Raw issues | Retained | Missing target label | Conflicting target labels |
@@ -62,3 +64,50 @@ Marker counts are case-insensitive, whole-phrase matches in the title or body, c
 - The bounded GitHub sample reflects repository-specific labelling practices. Streamlit contributed zero retained rows. All feature rows came from pandas and all question rows came from scikit-learn. The repository holdouts cover three sources and do not establish expected performance on other repositories.
 - Labels are weak supervision for issue intent. Public issues and labels can change between fetches, and the documentation class has only five held-out examples.
 - Author fields and comments are excluded. Public issue text may contain self-disclosed identifiers and is **not guaranteed to be anonymised**. The importer redacts recognised patterns in the text, and repository slugs retain the owner for traceability. The raw dataset and model vocabulary stay in ignored local files.
+
+## v2 snapshot and source manifest
+
+V2 was collected on **2026-12-20 at 00:06:37 UTC** from the four original repositories. V1 datasets, model, and reports are preserved byte-for-byte in `data/generated/v1/`, `models/v1/`, and `reports/v1/`, with the legacy paths retained for existing commands. V2 artifacts live in the parallel `v2/` directories.
+
+The label inventory retrieved at 00:01:50 UTC recorded 751 VS Code, 219 Streamlit, 158 pandas, and 120 scikit-learn label names and descriptions. The manifest uses the exact names below. VS Code's inventory included `docs-experience`, a topic label without a description, and `*workspace-trust-docs`, a label specifically for issues to be resolved through workspace-trust documentation. The other three sources supplied enough documentation issues using their explicit documentation labels. [Machine-readable manifest](DATA_SOURCES_V2.json)
+
+| Source | Bug | Documentation | Feature | Question |
+| --- | --- | --- | --- | --- |
+| `microsoft/vscode` | `bug` | — | `feature-request` | `*question`, `*dev-question` |
+| `streamlit/streamlit` | `type:bug` | `type:docs` | `type:enhancement` | `type:question` |
+| `pandas-dev/pandas` | `Bug` | `Docs` | `Enhancement` | `Usage Question` |
+| `scikit-learn/scikit-learn` | `Bug` | `Documentation` | `Enhancement`, `New Feature` | `Question` |
+
+Each query requested the first page of up to 100 results for one exact label, including open and closed issues. The collector excluded pull requests, grouped repeated records by repository and issue number, and combined their labels before resolving the target. It found 1,271 distinct issues and excluded 37 with conflicting target categories. Within each repository and category, it selected up to 50 issues in descending issue-number order. A repository's cell was further limited to the combined capped count of the other repositories for that category. The dataset orders rows by category and repository, then descending issue number. The same row fields and public-text handling as v1 apply.
+
+| Source | Bug | Documentation | Feature | Question | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `microsoft/vscode` | 50 | 0 | 50 | 50 | 150 |
+| `streamlit/streamlit` | 50 | 30 | 50 | 32 | 162 |
+| `pandas-dev/pandas` | 50 | 25 | 17 | 50 | 142 |
+| `scikit-learn/scikit-learn` | 50 | 5 | 50 | 50 | 155 |
+| **Total** | **200** | **60** | **167** | **182** | **609** |
+
+All distribution constraints passed. Every category spans at least three repositories and has at least 60 rows. Each repository contributes at least three categories. The largest repository share is 50% for Streamlit documentation. Prepared-text hashes found zero exact-duplicate groups, zero duplicate rows, and zero train/test crossings.
+
+## v2 evaluation
+
+The stratified 80/20 split at seed 42 used 487 training rows and 122 test rows. The raw and marker-masked pipelines used identical indices. For the sensitivity run, the four phrases in the v1 audit were replaced case-insensitively with `[marker]` in memory. The saved dataset and fitted v2 artifact use the original prepared text. Masking was confined to this evaluation.
+
+| Random-holdout method | Accuracy | Macro-F1 |
+| --- | ---: | ---: |
+| Raw text | 0.811475 | 0.796815 |
+| Marker-masked text | 0.811475 | 0.796815 |
+| Repository-only confounding diagnostic | 0.270492 | 0.199262 |
+
+| Repository held out | Train | Test | Accuracy | Macro-F1 |
+| --- | ---: | ---: | ---: | ---: |
+| `microsoft/vscode` | 459 | 150 | 0.620000 | 0.415854 |
+| `streamlit/streamlit` | 447 | 162 | 0.654321 | 0.533770 |
+| `pandas-dev/pandas` | 467 | 142 | 0.718310 | 0.685948 |
+| `scikit-learn/scikit-learn` | 454 | 155 | 0.716129 | 0.623766 |
+| **Pooled evaluable folds** | | **609** | **0.676519** | **0.604946** |
+
+All four folds had all target categories in training. The VS Code test fold had zero documentation rows. Pooled class support was 200 bug, 60 documentation, 167 feature, and 182 question. Macro-F1 averages all four target classes with undefined scores set to zero.
+
+The v2 comparison reflects a changed sample and source balance. Random-holdout results use shared repositories, while the repository holdouts measure transfer among these four sources. Labels remain weak supervision, label pages change over time, and documentation support is still uneven. The marker experiment covers four explicit phrases. Other template cues and self-disclosed identifiers may remain in public issue text.

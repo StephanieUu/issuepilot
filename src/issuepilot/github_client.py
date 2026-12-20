@@ -1,6 +1,7 @@
 """Read public issues through the GitHub REST API."""
 
 import re
+from collections.abc import Set as AbstractSet
 
 import requests
 
@@ -65,6 +66,7 @@ def fetch_issues(
     *,
     session: requests.Session | None = None,
     label: str | None = None,
+    known_labels: AbstractSet[str] = frozenset(),
 ) -> list[GitHubIssue]:
     """Read up to max_pages of issues from a public repository."""
     repository = validate_repository(repository)
@@ -73,10 +75,15 @@ def fetch_issues(
     if type(max_pages) is not int or max_pages < 1:
         raise ValueError("The page limit must be a positive integer.")
 
+    allowed_labels = {name.strip().casefold() for name in known_labels}
     if session is not None:
-        return _fetch_pages(session, repository, token, state, max_pages, label)
+        return _fetch_pages(
+            session, repository, token, state, max_pages, label, allowed_labels
+        )
     with requests.Session() as owned_session:
-        return _fetch_pages(owned_session, repository, token, state, max_pages, label)
+        return _fetch_pages(
+            owned_session, repository, token, state, max_pages, label, allowed_labels
+        )
 
 
 def _fetch_pages(
@@ -86,20 +93,9 @@ def _fetch_pages(
     state: str,
     max_pages: int,
     label: str | None,
+    known_labels: AbstractSet[str],
 ) -> list[GitHubIssue]:
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2026-03-10",
-    }
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
-    repo_url = f"{_API_ROOT}/repos/{repository}"
-    metadata = _read_json(session, repo_url, headers)[0]
-    if not isinstance(metadata, dict) or type(metadata.get("private")) is not bool:
-        raise MalformedGitHubResponseError("GitHub returned invalid repository data.")
-    if metadata["private"] or metadata.get("visibility") != "public":
-        raise NonPublicRepositoryError("Choose a public repository on GitHub.")
+    repo_url, headers = _public_repository(session, repository, token)
 
     issues: dict[int, GitHubIssue] = {}
     params: dict[str, str | int] = {"state": state, "per_page": 100}
@@ -120,11 +116,69 @@ def _fetch_pages(
                     "GitHub returned invalid issue data."
                 )
             if "pull_request" not in item:
-                issue = _parse_issue(item, repository, token)
+                issue = _parse_issue(item, repository, token, known_labels)
                 issues.setdefault(issue.number, issue)
         if not has_next_page:
             break
     return list(issues.values())
+
+
+def _public_repository(
+    session: requests.Session, repository: str, token: str | None
+) -> tuple[str, dict[str, str]]:
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2026-03-10",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    repo_url = f"{_API_ROOT}/repos/{repository}"
+    metadata = _read_json(session, repo_url, headers)[0]
+    if not isinstance(metadata, dict) or type(metadata.get("private")) is not bool:
+        raise MalformedGitHubResponseError("GitHub returned invalid repository data.")
+    if metadata["private"] or metadata.get("visibility") != "public":
+        raise NonPublicRepositoryError("Choose a public repository on GitHub.")
+    return repo_url, headers
+
+
+def fetch_label_inventory(
+    repository: str, token: str | None
+) -> list[dict[str, str | None]]:
+    """List the names and descriptions of all labels on a public repository."""
+    repository = validate_repository(repository)
+    labels: dict[str, str | None] = {}
+    with requests.Session() as session:
+        url, headers = _public_repository(session, repository, token)
+        page = 1
+        while True:
+            payload, has_next = _read_json(
+                session, f"{url}/labels", headers, {"per_page": 100, "page": page}
+            )
+            if not isinstance(payload, list):
+                raise MalformedGitHubResponseError(
+                    "GitHub returned invalid label data."
+                )
+            for entry in payload:
+                if not isinstance(entry, dict) or not isinstance(
+                    entry.get("name"), str
+                ):
+                    raise MalformedGitHubResponseError(
+                        "GitHub returned invalid label data."
+                    )
+                description = entry.get("description")
+                if description is not None and not isinstance(description, str):
+                    raise MalformedGitHubResponseError(
+                        "GitHub returned invalid label description."
+                    )
+                labels[entry["name"]] = description
+            if not has_next:
+                break
+            page += 1
+    return [
+        {"name": name, "description": labels[name]}
+        for name in sorted(labels, key=str.casefold)
+    ]
 
 
 def _read_json(
@@ -177,7 +231,10 @@ def _read_json(
 
 
 def _parse_issue(
-    item: dict[str, object], repository: str, token: str | None
+    item: dict[str, object],
+    repository: str,
+    token: str | None,
+    known_labels: AbstractSet[str],
 ) -> GitHubIssue:
     number = item.get("number")
     title = item.get("title")
@@ -219,7 +276,11 @@ def _parse_issue(
         if not isinstance(name, str):
             raise MalformedGitHubResponseError("GitHub returned invalid issue data.")
         # A known label can also be someone's login, such as "bug".
-        names.append(name if map_target_category((name,)) else redact(name))
+        names.append(
+            name
+            if name.strip().casefold() in known_labels or map_target_category((name,))
+            else redact(name)
+        )
 
     return GitHubIssue(
         number, repository, redact(title), redact(body or ""), tuple(names), state, url

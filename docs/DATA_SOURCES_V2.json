@@ -1,0 +1,26 @@
+{
+  "microsoft/vscode": {
+    "bug": {"bug": 1},
+    "documentation": {},
+    "feature": {"feature-request": 1},
+    "question": {"*question": 1, "*dev-question": 1}
+  },
+  "streamlit/streamlit": {
+    "bug": {"type:bug": 1},
+    "documentation": {"type:docs": 1},
+    "feature": {"type:enhancement": 1},
+    "question": {"type:question": 1}
+  },
+  "pandas-dev/pandas": {
+    "bug": {"Bug": 1},
+    "documentation": {"Docs": 1},
+    "feature": {"Enhancement": 1},
+    "question": {"Usage Question": 1}
+  },
+  "scikit-learn/scikit-learn": {
+    "bug": {"Bug": 1},
+    "documentation": {"Documentation": 1},
+    "feature": {"Enhancement": 1, "New Feature": 1},
+    "question": {"Question": 1}
+  }
+}

@@ -2,11 +2,11 @@
 
 ## Completed milestone
 
-Milestone 3 — Category model and evaluation
+Milestone 3B — Repository-balanced dataset and re-evaluation
 
 ## Status
 
-The category classifier exposes deterministic text preparation, a TF-IDF and Logistic Regression pipeline, and category probabilities. The training CLI fits a majority baseline and the category pipeline on a stratified training set, then evaluates both on the same held-out set. It saves the fitted pipeline and measured reports to ignored local paths.
+The v2 collection and evaluation use the four original sources and pass the source distribution requirements. V1 artifacts and metrics are preserved. The category classifier still uses the specified TF-IDF and Logistic Regression pipeline.
 
 ## Files changed
 
@@ -26,6 +26,8 @@ The category classifier exposes deterministic text preparation, a TF-IDF and Log
 - Human approval is required for every output.
 
 ## Measured results
+
+### v1
 
 The final dataset was retrieved at `2026-12-19T21:37:59.347695+00:00`. Counts exclude pull requests and count each issue once per repository.
 
@@ -87,7 +89,49 @@ Streamlit had no retained test rows. The pooled predictions cover 130 bug, 25 do
 
 These are case-insensitive whole-phrase counts, with one count per row per phrase. No rows were removed or modified based on marker matches.
 
+## v2 dataset redesign and re-evaluation
+
+The 2026-12-20 inventory recorded 751 VS Code labels, 219 Streamlit labels, 158 pandas labels, and 120 scikit-learn labels. The [source manifest](docs/DATA_SOURCES_V2.json) records the exact mappings for each repository. VS Code contributed bug, feature, and question rows. The three other sources met documentation coverage, so the collection used the original four repositories. The [data card](docs/DATA_CARD.md) records the inventory date, label choices, and sampling details.
+
+The collector used one targeted page per manifest label. It combined labels for repeated issue identities, excluded 37 ambiguous issues from 1,271 distinct issues, capped each cell at 50 by descending issue number, and reduced any cell that would exceed the combined count of the other repositories in its category. Every distribution constraint passed before training.
+
+| Source | Bug | Documentation | Feature | Question | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `microsoft/vscode` | 50 | 0 | 50 | 50 | 150 |
+| `streamlit/streamlit` | 50 | 30 | 50 | 32 | 162 |
+| `pandas-dev/pandas` | 50 | 25 | 17 | 50 | 142 |
+| `scikit-learn/scikit-learn` | 50 | 5 | 50 | 50 | 155 |
+| **Total** | **200** | **60** | **167** | **182** | **609** |
+
+The final snapshot was retrieved at `2026-12-20T00:06:37.647077+00:00`. Prepared-text hashing found zero duplicate groups, duplicate rows, or split crossings. The stratified 80/20 split used 487 train and 122 test rows at seed 42.
+
+| Random-holdout method | Accuracy | Macro-F1 |
+| --- | ---: | ---: |
+| Raw text | 0.811475 | 0.796815 |
+| Marker-masked text | 0.811475 | 0.796815 |
+| Repository-only confounding diagnostic | 0.270492 | 0.199262 |
+
+| Repository held out | Train | Test | Accuracy | Macro-F1 |
+| --- | ---: | ---: | ---: | ---: |
+| `microsoft/vscode` | 459 | 150 | 0.620000 | 0.415854 |
+| `streamlit/streamlit` | 447 | 162 | 0.654321 | 0.533770 |
+| `pandas-dev/pandas` | 467 | 142 | 0.718310 | 0.685948 |
+| `scikit-learn/scikit-learn` | 454 | 155 | 0.716129 | 0.623766 |
+| **Pooled evaluable folds** | | **609** | **0.676519** | **0.604946** |
+
+All four repository folds contained every target class in training. VS Code still had zero documentation test rows, and scikit-learn supplied only five. Transfer to repositories outside this sample remains unmeasured. Equal marker-masked and raw scores describe the four audited phrases on this split. The evaluation kept the original text and used the same row indices in both runs.
+
+The original v1 files have matching byte-for-byte copies in `data/generated/v1/`, `models/v1/`, and `reports/v1/`. V2 uses the corresponding `v2/` directories. The label inventory, distribution report, full evaluation, and pipelines are ignored by Git.
+
 ## Commands verified
+
+### Milestone 3B
+
+- `python -m scripts.inventory_github_labels microsoft/vscode streamlit/streamlit pandas-dev/pandas scikit-learn/scikit-learn` retrieved the four inventories before collection.
+- `python -m scripts.build_dataset_v2` collected and validated 609 rows. A subsequent collection encountered a GitHub rate limit and succeeded on retry with the same source counts.
+- `python -m scripts.evaluate_dataset_v2` wrote the new pipeline and diagnostic report. On the final dataset it produced the measured results above.
+- `python -m pytest tests/test_label_inventory.py tests/test_dataset_v2.py -v` reported `6 passed` with mocked HTTP responses.
+- `python -m pytest` reported `78 passed`. `python -m ruff check .` reported `All checks passed!`.
 
 ### Robustness audit
 

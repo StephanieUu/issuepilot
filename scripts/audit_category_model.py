@@ -171,7 +171,10 @@ def repository_only(
 
 
 def leave_one_repository_out(
-    rows: list[AuditIssue], repositories: list[str]
+    rows: list[AuditIssue],
+    repositories: list[str],
+    *,
+    require_all_classes: bool = False,
 ) -> dict[str, object]:
     folds = []
     pooled_expected: list[str] = []
@@ -201,6 +204,11 @@ def leave_one_repository_out(
             fold.update(
                 status="no_test_rows",
                 reason="The repository has no retained test rows.",
+            )
+        elif require_all_classes and fold["missing_train_classes"]:
+            fold.update(
+                status="invalid_missing_classes",
+                reason="Training must contain all four target classes.",
             )
         elif len(train_classes) < 2:
             fold.update(
