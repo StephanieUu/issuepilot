@@ -2,16 +2,16 @@
 
 ## Completed milestone
 
-Milestone 5 — Human review persistence
+Milestone 6A — Service orchestration and functional Streamlit integration
 
 ## Status
 
-The storage interface records human decisions in a local SQLite history. Each successful save creates a new entry, including when the same issue has already been reviewed.
+The Streamlit app connects public, read-only GitHub imports to individual issue review and local analytics. It retains the imported corpus in session state, caches model resources, and keeps the selected issue's prediction and candidates during draft edits. Reviews append to the local plaintext SQLite history only after an explicit save. The Analytics tab displays measured v2 random-holdout and pooled cross-repository scores separately when the generated report is available.
 
 ## Files changed
 
-- Created `src/issuepilot/storage.py` and `tests/test_storage.py`.
-- Updated `README.md` and `PROJECT_STATE.md`.
+- Created `src/issuepilot/service.py` and `tests/test_service.py`.
+- Updated `app.py`, `README.md`, `PROJECT_STATE.md`, and `tests/test_app_copy.py` to reflect the three tabs and the requested project status.
 
 ## Confirmed decisions
 
@@ -124,6 +124,14 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Commands verified
 
+### Milestone 6A
+
+- `python -m pytest tests/test_service.py -v` reported `13 passed` using fake GitHub, classifier, embedder, and database dependencies. Streamlit AppTest covered import, review, save, analytics, validation, and the missing-model state. The workflow test confirmed that saving an edited draft reuses the prediction and candidate embeddings.
+- `python -m pytest` reported `153 passed` on Python 3.11.16. `python -m ruff check .` reported `All checks passed!`.
+- Started `python -m streamlit run app.py --server.address 127.0.0.1 --server.headless true --browser.gatherUsageStats false` with the existing ignored MiniLM cache and `HF_HUB_OFFLINE=1`. `GET http://127.0.0.1:8501/_stcore/health` returned `HTTP 200` with body `ok`.
+- Drove a live local Microsoft Edge session with Playwright at 1366×768. Imported one page from `pallets/click` and received 38 issues. Selected issue `#3937`, saw a v2 prediction and one unconfirmed duplicate candidate, edited the draft, and saved review ID `1`. Analytics showed one review, one edit, `100.0%` acceptance, and both v2 evaluation sections. The rate describes the single smoke-test decision.
+- Queried SQLite to confirm the saved edit on `pallets/click` issue `#3937`, stopped Streamlit, and removed the smoke-test `data/reviews.sqlite3` and the temporary browser-verification directory `.cache/issuepilot-browser/`.
+
 ### Milestone 5
 
 - The SQLite `reviews` table stores `id`, `repository`, `issue_number`, `predicted_category`, `confidence`, `decision`, `final_reply`, nullable `note`, and `created_at` as ISO-8601 UTC text. The storage API creates missing parent directories and schema on writes, appends each review with bound SQL parameters, and lists reviews by ascending inserted ID. Failed writes roll back, and connections close after success or failure.
@@ -197,6 +205,7 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Open risks
 
+- GitHub imports require network access. Local review preparation needs the v2 classifier artifact and may download MiniLM on the first attempt if the cache is empty. Restart Streamlit after replacing a loaded classifier artifact. The prediction charts cover only issues prepared for review in the current import.
 - The database is local plaintext and the storage API reads the full review history into memory. Append-only behavior applies to writes through this API. A user with direct access to the file can alter it.
 - The configurable MiniLM threshold of `0.55` is a starting point. The project has no labelled duplicate-pair evaluation for tuning it. Ranking encodes the supplied corpus in memory on each call and excludes blank text and zero vectors.
 - Public issues and their labels can change between runs. The metadata records when each dataset was fetched.
@@ -206,4 +215,4 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Next milestone
 
-Milestone 6 — Streamlit integration and release evidence.
+Milestone 6B — Release evidence and final verification.

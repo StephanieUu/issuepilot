@@ -4,7 +4,7 @@ IssuePilot is a planned human-in-the-loop application for GitHub issue triage. I
 
 ## Status
 
-Milestone 5 adds local SQLite persistence for human reviews. The Streamlit app displays the project title and development status.
+The local Streamlit app imports public issues, prepares one issue at a time for review, and shows analytics for saved decisions.
 
 IssuePilot is an independent portfolio project inspired by publicly documented customer-communication and rapid product-building themes from BUILDARENA 2026. This repository does not claim participation in or affiliation with BUILDARENA, Lovable, Sinch, Nordea, or another partner organisation.
 
@@ -39,7 +39,7 @@ uv venv --seed --python 3.11 .venv
 uv pip install --link-mode copy -e '.[dev]'
 ```
 
-## Fetch a labelled dataset
+## Historical v1 dataset
 
 Run the commands from the repository root. The first fetch used up to five pages per repository and retained 156 rows, including one feature and zero questions. The second fetch added exact-label queries to cover those two classes. The script reads `GITHUB_TOKEN` from the process environment when set.
 
@@ -57,7 +57,7 @@ The command writes `data/generated/training_issues.json`, which Git ignores. The
 | `pandas-dev/pandas` | 186 | 162 |
 | `scikit-learn/scikit-learn` | 199 | 145 |
 
-## Train and evaluate
+## Historical v1 evaluation
 
 ```powershell
 python scripts/train_model.py
@@ -90,15 +90,36 @@ The storage API uses Python's `sqlite3` module. The `reviews` table stores `id`,
 
 A temporary-database smoke test saved and listed `approve`, `edit`, and `reject` in order with IDs `1`, `2`, and `3`. It returned `total=3`, one of each decision, `accepted_count=2`, and `acceptance_rate=0.6666666666666666`. The database was deleted afterwards. Reviews and notes are stored as local plaintext, the API reads the full history, and direct access to the SQLite file can bypass the API's append-only behavior.
 
-## Verify and run
+## Run the Streamlit app locally
+
+Run the following commands in PowerShell from the repository root after installing the project.
 
 ```powershell
-python -m pytest tests/test_storage.py -v
-python -m pytest
-python -m ruff check .
-python -m streamlit run app.py
+.\.venv\Scripts\Activate.ps1
+$env:HF_HOME = Join-Path (Get-Location) '.cache/issuepilot-hf'
+python -m streamlit run app.py --server.address 127.0.0.1 --server.headless true --browser.gatherUsageStats false
 ```
 
-Open `http://localhost:8501` to view the app.
+Open `http://127.0.0.1:8501`. In **Import**, enter a public `owner/repository` and choose a limit of one to five issue pages. GitHub access is read-only. The app reads an optional `GITHUB_TOKEN` from the process environment and keeps imported issues in the browser session.
 
-Milestone 5 verification on Python 3.11.16 produced 31 passing storage tests, 140 passing tests overall, and a clean Ruff check. Storage tests use temporary databases.
+In **Review**, select an issue to load the classifier and prepare a reply draft. MiniLM may download model files on first use. Duplicate candidates require human confirmation, and the default cosine threshold of `0.55` is uncalibrated. Edit the draft if needed, choose **Approve**, **Edit**, or **Reject**, and select **Save review** to append an entry to `data/reviews.sqlite3`. This ignored SQLite file contains plaintext replies and notes. Analytics summarises reviewed predictions from the current import and saved decisions from the local database.
+
+The app loads `models/v2/category_pipeline.joblib` when an issue is selected and displays metrics from `reports/v2/category_evaluation.json` when the report exists. Only load a model artifact generated locally by the project. If the dataset is missing, collect v2 from the documented repositories before fitting the model.
+
+```powershell
+python -m scripts.inventory_github_labels microsoft/vscode streamlit/streamlit pandas-dev/pandas scikit-learn/scikit-learn
+python -m scripts.build_dataset_v2
+python -m scripts.evaluate_dataset_v2
+```
+
+If the v2 dataset already exists, run only `python -m scripts.evaluate_dataset_v2`. Restart the app after replacing a loaded classifier so it picks up the new artifact.
+
+## Verify
+
+```powershell
+python -m pytest tests/test_service.py -v
+python -m pytest
+python -m ruff check .
+```
+
+The integration checks use Streamlit AppTest and fake service dependencies. The focused suite passed 13 tests, the full suite passed 153, and Ruff passed.
