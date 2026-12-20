@@ -226,7 +226,7 @@ def test_apptest_import_review_save_and_keep_predictions_across_reruns(
 
     monkeypatch.setattr(service_module, "IssuePilotService", Mock(return_value=service))
     monkeypatch.setattr(service_module, "V2_REPORT_PATH", tmp_path / "missing.json")
-    app = AppTest.from_file(str(_APP)).run()
+    app = AppTest.from_file(str(_APP), default_timeout=10).run()
     assert "Import a repository" in app.tabs[1].info[0].value
     assert any("Model metrics unavailable" in item.value for item in app.tabs[2].info)
     app.text_input(key="repository").set_value("org/project")
@@ -261,7 +261,7 @@ def test_apptest_shows_validation_and_missing_model_without_a_stack_trace(
     monkeypatch.setattr(service_module, "IssuePilotService", Mock(return_value=service))
     monkeypatch.setattr(service_module, "V2_REPORT_PATH", tmp_path / "missing.json")
     dependencies[1].side_effect = FileNotFoundError
-    app = AppTest.from_file(str(_APP)).run()
+    app = AppTest.from_file(str(_APP), default_timeout=10).run()
 
     app.text_input(key="repository").set_value("invalid")
     app.button(key="import_issues").click().run()

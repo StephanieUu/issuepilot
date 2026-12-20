@@ -12,7 +12,7 @@ def test_app_renders_project_copy(
     monkeypatch.setattr(service, "REVIEW_DB_PATH", tmp_path / "reviews.sqlite3")
     monkeypatch.setattr(service, "V2_REPORT_PATH", tmp_path / "missing.json")
     app_path = Path(__file__).resolve().parents[1] / "app.py"
-    app = AppTest.from_file(str(app_path)).run()
+    app = AppTest.from_file(str(app_path), default_timeout=10).run()
 
     assert not app.exception
     assert app.title[0].value == "IssuePilot"

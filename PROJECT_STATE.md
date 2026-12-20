@@ -2,16 +2,16 @@
 
 ## Completed milestone
 
-Milestone 6A — Service orchestration and functional Streamlit integration
+Milestone 6B — Local portfolio MVP and release evidence complete
 
 ## Status
 
-The Streamlit app connects public, read-only GitHub imports to individual issue review and local analytics. It retains the imported corpus in session state, caches model resources, and keeps the selected issue's prediction and candidates during draft edits. Reviews append to the local plaintext SQLite history only after an explicit save. The Analytics tab displays measured v2 random-holdout and pooled cross-repository scores separately when the generated report is available.
+The local MVP connects read-only GitHub imports, individual review, and analytics. It retains the imported corpus and current prediction in session state, caches model resources, and appends reviews to local plaintext SQLite after an explicit save. The final demonstration used public issue data. There has been no production deployment or recorded real-user use. The GitHub repository remains private pending owner approval.
 
 ## Files changed
 
-- Created `src/issuepilot/service.py` and `tests/test_service.py`.
-- Updated `app.py`, `README.md`, `PROJECT_STATE.md`, and `tests/test_app_copy.py` to reflect the three tabs and the requested project status.
+- Added `.github/workflows/ci.yml` and the demonstration checklist and three screenshots in `docs/evidence/`.
+- Updated `app.py`, `README.md`, and `PROJECT_STATE.md` for the final presentation and documentation. Increased the AppTest timeout in `tests/test_app_copy.py` and `tests/test_service.py` for cold startup.
 
 ## Confirmed decisions
 
@@ -124,6 +124,14 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Commands verified
 
+### Milestone 6B
+
+- `python -m pytest tests/test_service.py tests/test_app_copy.py -v` reported `14 passed`, `python -m pytest` reported `153 passed`, and `python -m ruff check .` reported `All checks passed!`.
+- Ran the README's uv setup, test and lint, v2 inventory, build, and evaluation commands in an isolated checkout. The 153 tests also passed with external socket connections blocked. The live refresh retained 609 rows across the same four repositories with the same class counts. It fetched a different set of issue records, so its evaluation differed. The measured v2 snapshot, pipeline, and metrics shown here and in the README use the original local artifacts.
+- Ran the README's headless Streamlit command. `GET /_stcore/health` returned HTTP `200` with body `ok`. The real browser flow imported 38 issues from one page of `pallets/click`, displayed the feature prediction and one candidate for `#3937`, saved one edited reply, and displayed the updated analytics with both v2 metric sections. Verified no horizontal page overflow at 1366×768 across all three tabs.
+- Opened and visually inspected the three final **1366×1120** PNGs under `docs/evidence/`. The isolated demonstration database was verified and deleted. [Demonstration checklist](docs/evidence/DEMO_CHECKLIST.md)
+- The tracked-content and reachable-history scan found no likely credentials, non-fixture email addresses in files, machine paths, local account names, or tracked private/generated artifacts. The affiliation text describes the project as independent. Commit author and committer metadata contains a non-noreply address absent from the public profile in `7b2dd22`, `683735f`, `2757355`, `2c3c869`, `5d313e6`, `7c6d080`, `25095c0`, and `1b67e20`. This is a privacy finding for public release. The new commit stays local under the release gate, and `gh run list --limit 3` returned no runs.
+
 ### Milestone 6A
 
 - `python -m pytest tests/test_service.py -v` reported `13 passed` using fake GitHub, classifier, embedder, and database dependencies. Streamlit AppTest covered import, review, save, analytics, validation, and the missing-model state. The workflow test confirmed that saving an edited draft reuses the prediction and candidate embeddings.
@@ -213,6 +221,6 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 - GitHub rate limits can interrupt retrieval, and the sample reflects repository-specific labelling practices. Streamlit contributed zero retained rows.
 - All feature rows came from pandas and all question rows came from scikit-learn. Leaving out either source removes its associated class from training. The random hold-out contains five documentation rows, and the repository-held-out audit does not establish performance beyond these sources.
 
-## Next milestone
+## Release status
 
-Milestone 6B — Release evidence and final verification.
+The local MVP is complete. Publishing remains on hold pending the owner's decision on the historical Git contact metadata.
