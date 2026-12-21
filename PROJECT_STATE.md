@@ -223,4 +223,8 @@ The original v1 files have matching byte-for-byte copies in `data/generated/v1/`
 
 ## Release status
 
-The local MVP is complete, and the owner approved the MIT-licensed public release. GitHub still serves pre-rewrite commit objects by SHA to authenticated repository users. Those objects contain the previous contact metadata and are outside the rewritten `main` history. Visibility remains private under the release safety gate.
+IssuePilot is publicly available at [github.com/StephanieUu/issuepilot](https://github.com/StephanieUu/issuepilot). All commits reachable from public `main` use the GitHub noreply address for both author and committer metadata.
+
+The original GitHub object store is retained separately in the private, read-only `issuepilot-private-archive` repository. The nine pre-rewrite commit identifiers return `404` from the public repository. The public repository contains the MIT licence, README, demonstration evidence, screenshots and CI workflow.
+
+The initial public CI run passed 153 tests and Ruff on Python 3.11 with mocked GitHub responses and MiniLM offline. The project remains a local-first demonstration with no production deployment or recorded real-user use.

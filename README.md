@@ -86,7 +86,7 @@ The random split shares repositories across train and test. Each repository hold
 
 ## Project status
 
-The portfolio MVP is complete as a local-first demonstration, with no production deployment or recorded real-user use. The owner has approved public release. The repository remains private while GitHub retains older commit objects containing personal contact metadata. [Project state and verification](PROJECT_STATE.md)
+The portfolio MVP is complete and publicly available as a local-first demonstration. It has no production deployment or recorded real-user use. [Project state and verification](PROJECT_STATE.md)
 
 IssuePilot is an independent portfolio project inspired by publicly documented themes from BUILDARENA 2026. It is unaffiliated with BUILDARENA and its partner companies.
 
